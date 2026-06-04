@@ -1,0 +1,31 @@
+{
+  "name": "@app/playground",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ge/animation": "workspace:*",
+    "@ge/contracts": "workspace:*",
+    "@ge/core": "workspace:*",
+    "@ge/domain-radial": "workspace:*",
+    "@ge/geometry-store": "workspace:*",
+    "@ge/graph": "workspace:*",
+    "@ge/interaction": "workspace:*",
+    "@ge/layout-d3": "workspace:*",
+    "@ge/layout-worker": "workspace:*",
+    "@ge/renderer": "workspace:*",
+    "@ge/renderer-canvas": "workspace:*",
+    "@ge/spatial-index": "workspace:*",
+    "@ge/viewport": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2",
+    "vite": "^6.0.0"
+  }
+}

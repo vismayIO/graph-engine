@@ -1,0 +1,1 @@
+{"root":["./src/animation-engine.ts","./src/culler.ts","./src/geometry-lod.ts","./src/index.ts","./src/interaction-engine.ts","./src/layout-engine.ts","./src/shared-types.ts","./src/spatial-index.ts"],"version":"5.9.2"}

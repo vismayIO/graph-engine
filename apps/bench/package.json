@@ -1,0 +1,30 @@
+{
+  "name": "@app/bench",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check-types": "tsc --noEmit",
+    "lint": "echo lint-ok",
+    "dev": "echo dev",
+    "bench": "bun run src/run-cdp.mjs"
+  },
+  "dependencies": {
+    "@ge/contracts": "workspace:*",
+    "@ge/core": "workspace:*",
+    "@ge/domain-radial": "workspace:*",
+    "@ge/geometry-store": "workspace:*",
+    "@ge/layout-d3": "workspace:*",
+    "@ge/renderer": "workspace:*",
+    "@ge/renderer-canvas": "workspace:*",
+    "@ge/renderer-webgl-stub": "workspace:*",
+    "@ge/spatial-index": "workspace:*",
+    "@ge/viewport": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2",
+    "vite": "^6.0.0",
+    "puppeteer-core": "^23.0.0"
+  }
+}

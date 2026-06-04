@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>graph-engine — radial dendrogram playground</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b0e14;
+        overflow: hidden;
+        font-family: ui-monospace, monospace;
+      }
+      #stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+      #stage canvas {
+        position: absolute;
+        inset: 0;
+      }
+      #hud {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        color: #9fb3c8;
+        font-size: 12px;
+        white-space: pre;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #tip {
+        position: fixed;
+        display: none;
+        z-index: 20;
+        pointer-events: none;
+        background: rgba(17, 22, 32, 0.92);
+        color: #e6edf3;
+        border: 1px solid #2b3550;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 13px;
+        font-weight: 600;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="hud"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

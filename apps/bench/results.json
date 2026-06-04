@@ -1,0 +1,93 @@
+{
+  "profile": {
+    "cpuThrottle": 4,
+    "headless": true,
+    "cdpAvailable": true,
+    "chromePath": "/usr/bin/google-chrome",
+    "durationMsPerN": 6000,
+    "dpr": 1
+  },
+  "sweep": {
+    "1000": {
+      "rafP50": 33.3,
+      "rafP95": 66.6,
+      "rafP99": 99.9,
+      "rafMax": 100.1,
+      "workP50": 1.4,
+      "workP95": 2,
+      "workP99": 3.2,
+      "workMax": 4.6,
+      "frames": 166
+    },
+    "2000": {
+      "rafP50": 33.4,
+      "rafP95": 100.1,
+      "rafP99": 133.3,
+      "rafMax": 149.9,
+      "workP50": 2.6,
+      "workP95": 4.1,
+      "workP99": 5.1,
+      "workMax": 5.5,
+      "frames": 108
+    },
+    "5000": {
+      "rafP50": 66.7,
+      "rafP95": 200,
+      "rafP99": 250,
+      "rafMax": 250,
+      "workP50": 5.3,
+      "workP95": 7.1,
+      "workP99": 8.3,
+      "workMax": 8.3,
+      "frames": 61
+    },
+    "10000": {
+      "rafP50": 100,
+      "rafP95": 450,
+      "rafP99": 483.4,
+      "rafMax": 483.4,
+      "workP50": 10,
+      "workP95": 15.7,
+      "workP99": 16.1,
+      "workMax": 16.1,
+      "frames": 35
+    }
+  },
+  "heap": {
+    "startBytes": 1112108,
+    "endBytes": 1188332,
+    "growthPct": 6.85,
+    "gcForced": true
+  },
+  "latency": {
+    "note": "hit-test (queryCircle) exercised every frame under load in run(); pointer-to-paint not separately CDP-dispatched",
+    "measured": false
+  },
+  "equivalence": {
+    "dataLayerPaintedPixels": 160388,
+    "pass": true
+  },
+  "degraded": {
+    "ac6": false,
+    "ac7": true,
+    "ac1e": false
+  },
+  "raw2k": {
+    "cpuThrottle": 1,
+    "rafP50": 16.7,
+    "rafP95": 33.3,
+    "rafMax": 33.5,
+    "workP50": 0.7,
+    "workP95": 1.1,
+    "workMax": 1.6,
+    "frames": 318
+  },
+  "verdict": {
+    "ac4_workBudget_2k_4xThrottle": true,
+    "ac4_workBudget_2k_unthrottled": true,
+    "ac5_noFreeze_workMaxUnder500": true,
+    "ac6_heapUnder20pct": true,
+    "ac1e_realPaint": true,
+    "note": "AC-4 = per-frame WORK time <= 16.6ms (the frame-budget rule). rAF deltas are vsync-quantized and reported separately as displayed framerate."
+  }
+}
