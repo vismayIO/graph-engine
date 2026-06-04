@@ -2,6 +2,14 @@
 // All engine wiring (layout, render, collapse/expand, drag, animation) lives in the
 // GraphController; this file just mounts it and reflects events into a HUD + tooltip.
 import { GraphController } from '@ge/graph';
+import folderSvg from 'lucide-static/icons/folder.svg?raw';
+import starSvg from 'lucide-static/icons/star.svg?raw';
+import rocketSvg from 'lucide-static/icons/rocket.svg?raw';
+import databaseSvg from 'lucide-static/icons/database.svg?raw';
+import boxSvg from 'lucide-static/icons/box.svg?raw';
+import cpuSvg from 'lucide-static/icons/cpu.svg?raw';
+import globeSvg from 'lucide-static/icons/globe.svg?raw';
+import zapSvg from 'lucide-static/icons/zap.svg?raw';
 
 const params = new URLSearchParams(location.search);
 const N = Math.max(2, Number.parseInt(params.get('n') ?? '2000', 10));
@@ -12,13 +20,35 @@ const parentIndex = new Int32Array(N);
 parentIndex[0] = -1;
 for (let i = 1; i < N; i++) parentIndex[i] = Math.floor((i - 1) / BRANCHING);
 
+// demo custom icons from the lucide library (SVG → recolored for the dark bg → data-URI).
+// Icons REPLACE the node circle; nodes without one keep the circle.
+function lucideDataUri(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/currentColor/g, '#cfe3ff'))}`;
+}
+const LUCIDE: Record<string, string> = {
+  folder: folderSvg,
+  star: starSvg,
+  rocket: rocketSvg,
+  database: databaseSvg,
+  box: boxSvg,
+  cpu: cpuSvg,
+  globe: globeSvg,
+  zap: zapSvg,
+};
+const iconRegistry: Record<string, string> = {};
+for (const name of Object.keys(LUCIDE)) iconRegistry[name] = lucideDataUri(LUCIDE[name]!);
+const iconNames = Object.keys(LUCIDE);
+const icons: (string | undefined)[] = new Array<string | undefined>(N);
+icons[0] = 'folder'; // root
+for (let i = 1; i < N; i++) icons[i] = i % 3 === 0 ? iconNames[i % iconNames.length] : undefined;
+
 const stage = document.getElementById('stage') as HTMLDivElement;
 const hud = document.getElementById('hud') as HTMLDivElement;
 const tip = document.createElement('div');
 tip.id = 'tip';
 document.body.appendChild(tip);
 
-const graph = new GraphController(stage, { parentIndex }, { nodeSpacing: 16 });
+const graph = new GraphController(stage, { parentIndex, icons }, { nodeSpacing: 16, icons: iconRegistry });
 
 let lastAction = '—';
 let hoverName: string | null = null;

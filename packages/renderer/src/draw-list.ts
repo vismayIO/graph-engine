@@ -12,7 +12,7 @@ export type ShapeKind = 'circle' | 'rect';
  * Discriminant for the three typed-array batch kinds.
  * Used for AC-1d exhaustiveness checks when dispatching over a `Batch`.
  */
-export type BatchKind = 'shape' | 'edge' | 'label';
+export type BatchKind = 'shape' | 'edge' | 'label' | 'icon';
 
 /**
  * A typed-array batch of homogeneous circle or rect primitives.
@@ -85,8 +85,28 @@ export interface LabelBatch {
   // field inside renderer-canvas derived from glyphIndices — never a public DrawList field.
 }
 
+/**
+ * A typed-array batch of textured node icons drawn from an icon atlas.
+ * Instance-friendly: per-icon position + size + atlas index map directly to a WebGL
+ * instanced textured-quad draw. `0xFFFF` in `iconId` means "no icon" (skip).
+ */
+export interface IconBatch {
+  /** Batch discriminant — always `'icon'`. */
+  kind: 'icon';
+  /** World-space x-coordinate of each icon's centre. */
+  xs: Float32Array;
+  /** World-space y-coordinate of each icon's centre. */
+  ys: Float32Array;
+  /** Per-icon world-space size (the node radius; drawn at 2×size). */
+  sizes: Float32Array;
+  /** Atlas slot index per node; `0xFFFF` = no icon (entry skipped). */
+  iconId: Uint16Array;
+  /** Number of entries across the parallel arrays. */
+  count: number;
+}
+
 /** Discriminated union of all batch types; use `kind` for exhaustive dispatch. */
-export type Batch = ShapeBatch | EdgeBatch | LabelBatch;
+export type Batch = ShapeBatch | EdgeBatch | LabelBatch | IconBatch;
 
 /**
  * The top-level declarative command list produced by the graph-engine core and
@@ -101,6 +121,8 @@ export interface DrawList {
   edges: EdgeBatch[];
   /** All glyph-atlas label batches for this frame. */
   labels: LabelBatch[];
+  /** All textured-icon batches for this frame. Optional — absent means no icons. */
+  icons?: IconBatch[];
 }
 
 /**
@@ -119,5 +141,7 @@ export function batchesOf(list: DrawList): Batch[] {
   for (let i = 0; i < list.shapes.length; i++) out.push(list.shapes[i]!);
   for (let i = 0; i < list.edges.length; i++) out.push(list.edges[i]!);
   for (let i = 0; i < list.labels.length; i++) out.push(list.labels[i]!);
+  const icons = list.icons ?? [];
+  for (let i = 0; i < icons.length; i++) out.push(icons[i]!);
   return out;
 }

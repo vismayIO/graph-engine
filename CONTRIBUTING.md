@@ -10,7 +10,7 @@ engine fast and replaceable, and how to add new pieces. Read
 bun install                 # workspaces + d3/comlink/tsup/vite
 turbo run check-types       # strict TS across all packages — must be clean
 turbo run build             # tsup ESM + .d.ts per package; Vite for apps
-bun test packages apps      # per-package unit tests
+bun run test                # bun test, scoped to our packages (vendor excluded)
 ```
 
 Toolchain: TypeScript 5.9 (strict), bun, turbo, Node ≥18. Each `packages/*` ships ESM +
@@ -67,7 +67,7 @@ Run the WebGL POC gate after touching the renderer boundary or `DrawList`:
 
 - [ ] `turbo run check-types` clean
 - [ ] `turbo run build` green
-- [ ] `bun test packages apps` green (incl. the POC gate if the renderer/DrawList changed)
+- [ ] `bun run test` green (incl. the POC gate if the renderer/DrawList changed)
 - [ ] grep invariants (1–2 above) clean
 - [ ] docs updated if the public API changed (`packages/<pkg>/README.md`, `packages/graph/README.md`)
 

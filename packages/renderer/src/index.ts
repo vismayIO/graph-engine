@@ -4,6 +4,7 @@ export type {
   ShapeBatch,
   EdgeBatch,
   LabelBatch,
+  IconBatch,
   Batch,
   DrawList,
   LayerId,

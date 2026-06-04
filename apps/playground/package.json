@@ -22,7 +22,8 @@
     "@ge/renderer": "workspace:*",
     "@ge/renderer-canvas": "workspace:*",
     "@ge/spatial-index": "workspace:*",
-    "@ge/viewport": "workspace:*"
+    "@ge/viewport": "workspace:*",
+    "lucide-static": "^1.17.0"
   },
   "devDependencies": {
     "typescript": "5.9.2",

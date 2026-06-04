@@ -1,8 +1,9 @@
-import type { DrawList, EdgeBatch, LabelBatch, LayerId, ShapeBatch } from '@ge/renderer';
+import type { DrawList, EdgeBatch, IconBatch, LabelBatch, LayerId, ShapeBatch } from '@ge/renderer';
 import { FLAG_HIDDEN, FLAG_PINNED, FLAG_PRIORITY } from '@ge/contracts';
 import { TypedGeometryStore } from '@ge/geometry-store';
 import { RadialClusterLayout } from '@ge/layout-d3';
 import { CanvasRenderer } from '@ge/renderer-canvas';
+import type { IconImageSource } from '@ge/renderer-canvas';
 import { Camera } from '@ge/viewport';
 import { QuadtreeIndex } from '@ge/spatial-index';
 import { TweenAnimationEngine } from '@ge/animation';
@@ -22,6 +23,16 @@ function packRGBA(r: number, g: number, b: number, a: number): number {
   return (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
 }
 
+const NO_ICON = 0xffff;
+
+/** Icon source: an emoji/text string, an image URL or data-URI, or a loaded image/bitmap. */
+export type IconSource = IconImageSource;
+
+/** Heuristic: does this string look like an image source (vs an emoji/text glyph)? */
+function isImageSrc(s: string): boolean {
+  return /^(https?:|data:|blob:|\/|\.\/|\.\.\/)/.test(s) || /\.(png|jpe?g|gif|svg|webp|avif)$/i.test(s);
+}
+
 export interface GraphControllerOptions {
   /** world-space distance between adjacent leaves (drives engine auto-radius + non-overlap) */
   nodeSpacing?: number;
@@ -31,6 +42,8 @@ export interface GraphControllerOptions {
   fontSize?: number;
   /** collapse trigger gesture */
   trigger?: 'dblclick' | 'click';
+  /** named icon registry available at construction: `{ name: emoji | URL | image }`. */
+  icons?: Record<string, IconSource>;
 }
 
 /**
@@ -70,6 +83,13 @@ export class GraphController {
   private nodesDL: DrawList;
   private edgeBatch: EdgeBatch;
   private labelBatch: LabelBatch;
+  private iconBatch!: IconBatch;
+  private readonly nodeIconId: Uint16Array; // atlas id per node, NO_ICON = none
+  private readonly iconReady: Uint8Array; // 1 if the node's icon is loaded + drawable
+  private readonly circleRadii: Float32Array; // node circle radii (0 where a ready icon replaces the circle)
+  private readonly iconRegistry = new Map<string, number>(); // icon name → atlas id
+  private readonly iconSrcCache = new Map<string, number>(); // inline source → atlas id (dedupe)
+  private readonly dataIcons: ReadonlyArray<string | undefined> | undefined;
   private readonly selected = new Set<number>();
   private hoverIdx: number | null = null;
 
@@ -90,6 +110,10 @@ export class GraphController {
     this.container = container;
     this.model = new GraphModel(data);
     this.count = this.model.count;
+    this.dataIcons = data.icons;
+    this.nodeIconId = new Uint16Array(this.count).fill(NO_ICON);
+    this.iconReady = new Uint8Array(this.count);
+    this.circleRadii = new Float32Array(this.count);
     this.animateMs = opts.animateMs ?? 320;
     const nodeSpacing = opts.nodeSpacing ?? 16;
 
@@ -134,6 +158,10 @@ export class GraphController {
     const atlas = this.renderer.glyphAtlas;
     for (let i = 0; i < this.count; i++) this.nameGlyphs.push(atlas.registerString(this.model.names[i]!));
 
+    // register construction-time named icons, then resolve per-node icons from data
+    if (opts.icons) for (const name of Object.keys(opts.icons)) this.iconRegistry.set(name, this.resolveIcon(opts.icons[name]!));
+    this.assignIcons();
+
     this.camera = new Camera(this.w, this.h);
     this.camera.tx = this.w / 2;
     this.camera.ty = this.h / 2;
@@ -150,11 +178,16 @@ export class GraphController {
       },
     });
 
-    // static node batch references LIVE store arrays (positions tween in place)
+    // static node batches reference LIVE store arrays (positions tween in place). The circle
+    // batch uses `circleRadii` (0 where a ready icon replaces the circle); the icon batch maps
+    // each node to an atlas slot (NO_ICON = none).
+    this.iconBatch = { kind: 'icon', xs: this.store.nodes.x, ys: this.store.nodes.y, sizes: this.store.nodes.radius, iconId: this.nodeIconId, count: this.count };
+    this.refreshCircleRadii();
     this.nodesDL = {
-      shapes: [{ kind: 'shape', shapeKind: 'circle', xs: this.store.nodes.x, ys: this.store.nodes.y, radii: this.store.nodes.radius, fill: this.fill, count: this.count } satisfies ShapeBatch],
+      shapes: [{ kind: 'shape', shapeKind: 'circle', xs: this.store.nodes.x, ys: this.store.nodes.y, radii: this.circleRadii, fill: this.fill, count: this.count } satisfies ShapeBatch],
       edges: [],
       labels: [],
+      icons: [this.iconBatch],
     };
     this.edgeBatch = this.buildEdges();
     this.labelBatch = this.buildLabels(this.camera.scale);
@@ -207,6 +240,20 @@ export class GraphController {
   unpin(id: number): void {
     this.store.nodes.flags[id]! &= ~FLAG_PINNED;
     this.model.pinned.delete(id);
+  }
+
+  /** Register a named icon (emoji/URL/image); nodes referencing this name pick it up. */
+  registerIcon(name: string, src: IconSource): void {
+    this.iconRegistry.set(name, this.resolveIcon(src));
+    this.assignIcons();
+    this.geometryDirty = true;
+  }
+
+  /** Set (registered name or inline emoji/URL) or clear (`null`) a single node's icon. */
+  setNodeIcon(id: number, nameOrSrc: string | null): void {
+    this.nodeIconId[id] = nameOrSrc === null ? NO_ICON : this.resolveName(nameOrSrc);
+    this.refreshIconReady();
+    this.geometryDirty = true;
   }
 
   fit(): void {
@@ -350,6 +397,65 @@ export class GraphController {
     return lb;
   }
 
+  /** Resolve an icon source to an atlas id (emoji rendered now, images loaded async + deduped). */
+  private resolveIcon(src: IconSource): number {
+    if (typeof src === 'string') {
+      if (!isImageSrc(src)) {
+        const key = `e:${src}`;
+        const hit = this.iconSrcCache.get(key);
+        if (hit !== undefined) return hit;
+        const id = this.renderer.iconAtlas.registerEmoji(src);
+        this.iconSrcCache.set(key, id);
+        return id;
+      }
+      const key = `i:${src}`;
+      const hit = this.iconSrcCache.get(key);
+      if (hit !== undefined) return hit;
+      const id = this.renderer.iconAtlas.registerImage(src, () => this.onIconLoaded());
+      this.iconSrcCache.set(key, id);
+      return id;
+    }
+    return this.renderer.iconAtlas.registerImage(src, () => this.onIconLoaded());
+  }
+
+  /** A registered name resolves to its id; otherwise the string is treated as an inline source. */
+  private resolveName(nameOrSrc: string): number {
+    const named = this.iconRegistry.get(nameOrSrc);
+    return named !== undefined ? named : this.resolveIcon(nameOrSrc);
+  }
+
+  private assignIcons(): void {
+    const di = this.dataIcons;
+    if (di !== undefined) {
+      for (let i = 0; i < this.count; i++) {
+        const v = di[i];
+        if (v !== undefined && v !== '') this.nodeIconId[i] = this.resolveName(v);
+      }
+    }
+    this.refreshIconReady();
+  }
+
+  private refreshIconReady(): void {
+    const atlas = this.renderer.iconAtlas;
+    for (let i = 0; i < this.count; i++) {
+      const id = this.nodeIconId[i]!;
+      this.iconReady[i] = id !== NO_ICON && atlas.isReady(id) ? 1 : 0;
+    }
+  }
+
+  /** Circle radius per node: 0 where a ready icon replaces the circle, else the node radius. */
+  private refreshCircleRadii(): void {
+    for (let i = 0; i < this.count; i++) {
+      this.circleRadii[i] = this.iconReady[i] === 1 ? 0 : this.store.nodes.radius[i]!;
+    }
+  }
+
+  private onIconLoaded(): void {
+    this.refreshIconReady();
+    this.geometryDirty = true;
+    this.emitter.emit('iconsloaded', undefined);
+  }
+
   private overlay(): DrawList {
     const ids: number[] = [];
     if (this.hoverIdx !== null && !this.isHidden(this.hoverIdx)) ids.push(this.hoverIdx);
@@ -381,6 +487,7 @@ export class GraphController {
         this.labelBatch = this.buildLabels(this.camera.scale);
         this.lastLabelScale = this.camera.scale;
       }
+      this.refreshCircleRadii(); // icon-ready / collapsed nodes draw no circle
       this.renderer.clear('grid');
       this.renderer.render('grid', { shapes: [], edges: [this.edgeBatch], labels: [] }, vp);
       this.renderer.clear('data');

@@ -51,6 +51,8 @@ export class WebGLRenderer implements Renderer {
     for (let i = 0; i < drawList.shapes.length; i++) this.consume(drawList.shapes[i]!);
     for (let i = 0; i < drawList.edges.length; i++) this.consume(drawList.edges[i]!);
     for (let i = 0; i < drawList.labels.length; i++) this.consume(drawList.labels[i]!);
+    const icons = drawList.icons ?? [];
+    for (let i = 0; i < icons.length; i++) this.consume(icons[i]!);
   }
 
   private consume(batch: Batch): void {
@@ -93,6 +95,15 @@ export class WebGLRenderer implements Renderer {
         }
         this.glyphQuadCounts.push(glyphs);
         this.calls.push({ kind: 'label', instances: glyphs, perInstanceColor: false });
+        return;
+      }
+      case 'icon': {
+        // textured instanced quads: per-instance position + size + atlas UV (from iconId).
+        // No per-instance color (the atlas supplies texels); fully instanceable.
+        if (batch.iconId.length < batch.count) {
+          throw new Error('IconBatch.iconId must carry one atlas index per node');
+        }
+        this.calls.push({ kind: 'icon', instances: batch.count, perInstanceColor: false });
         return;
       }
       default: {

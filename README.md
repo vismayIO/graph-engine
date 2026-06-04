@@ -88,7 +88,7 @@ Design records: [`.omc/specs/`](./.omc/specs) · build status: [`BUILD-STATUS.md
 bun install
 turbo run check-types     # strict TS across the workspace
 turbo run build           # tsup ESM + .d.ts per package; Vite for apps
-bun test packages apps    # unit tests (per package)
+bun run test              # unit tests (bun test, scoped to our packages — vendor excluded)
 
 bun run --filter @app/playground dev    # open the interactive demo
 bun run apps/bench/src/run-cdp.mjs       # perf sweep (needs google-chrome) → results.json

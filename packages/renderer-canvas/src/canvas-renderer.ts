@@ -3,6 +3,7 @@ import type { DrawList, LayerId, Renderer } from '@ge/renderer';
 import { LayerCanvas } from './layer-canvas';
 import type { CanvasFactory } from './layer-canvas';
 import { GlyphAtlas } from './glyph-atlas';
+import { IconAtlas } from './icon-atlas';
 import { EdgePolylineCache } from './edge-polyline-cache';
 
 const LAYER_IDS: LayerId[] = ['background', 'grid', 'data', 'label', 'interaction'];
@@ -25,6 +26,7 @@ const LAYER_IDS: LayerId[] = ['background', 'grid', 'data', 'label', 'interactio
 export class CanvasRenderer implements Renderer {
   private readonly layers = new Map<LayerId, LayerCanvas>();
   private readonly atlas: GlyphAtlas;
+  private readonly iconAtlasInst: IconAtlas;
   private readonly edgeCache = new EdgePolylineCache();
 
   /** Cached background bitmap (invalidated on resize or clear('background')). */
@@ -60,6 +62,12 @@ export class CanvasRenderer implements Renderer {
     }
 
     this.atlas = new GlyphAtlas(fontSize, fontFamily, dpr);
+    this.iconAtlasInst = new IconAtlas(64, dpr);
+  }
+
+  /** The icon atlas — register node icons (emoji/images) here before they appear in a DrawList. */
+  get iconAtlas(): IconAtlas {
+    return this.iconAtlasInst;
   }
 
   // -------------------------------------------------------------------------
@@ -99,6 +107,7 @@ export class CanvasRenderer implements Renderer {
     // Draw each batch kind.
     this.drawShapes(ctx, drawList);
     this.drawEdges(ctx, drawList);
+    this.drawIcons(ctx, drawList, viewport);
     this.drawLabels(ctx, drawList, viewport);
 
     // Cache background as bitmap after first paint.
@@ -196,6 +205,39 @@ export class CanvasRenderer implements Renderer {
   private drawEdges(ctx: CanvasRenderingContext2D, drawList: DrawList): void {
     for (let b = 0; b < drawList.edges.length; b++) {
       this.edgeCache.draw(ctx, drawList.edges[b]!);
+    }
+  }
+
+  /**
+   * Icons are blitted in DEVICE-IDENTITY space at `2·size·scale·dpr` device px so they scale
+   * with world zoom (like the node circles they replace) while staying crisp from the
+   * high-resolution atlas slot. Entries with `iconId === 0xFFFF` (no icon) or `size <= 0`
+   * (hidden/collapsed) are skipped; off-screen icons are culled.
+   */
+  private drawIcons(ctx: CanvasRenderingContext2D, drawList: DrawList, viewport: Viewport): void {
+    const icons = drawList.icons;
+    if (icons === undefined || icons.length === 0) return;
+    const s = viewport.scale;
+    const tx = viewport.tx;
+    const ty = viewport.ty;
+    const d = this.currentDpr;
+    const wDev = this.currentWidth * d;
+    const hDev = this.currentHeight * d;
+    const margin = 256;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // device identity → crisp, zoom-scaled icons
+    for (let b = 0; b < icons.length; b++) {
+      const batch = icons[b]!;
+      for (let i = 0; i < batch.count; i++) {
+        const id = batch.iconId[i]!;
+        if (id === 0xffff) continue;
+        const size = batch.sizes[i]!;
+        if (size <= 0) continue;
+        const px = (batch.xs[i]! * s + tx) * d;
+        const py = (batch.ys[i]! * s + ty) * d;
+        if (px < -margin || py < -margin || px > wDev + margin || py > hDev + margin) continue;
+        this.iconAtlasInst.drawIcon(ctx, id, px, py, size * 2 * s * d);
+      }
     }
   }
 

@@ -5,6 +5,11 @@ export interface GraphData {
   parentIndex: ArrayLike<number>;
   /** optional per-node display names (defaults to "root"/"n<i>") */
   names?: readonly string[];
+  /**
+   * Optional per-node icon: a registered icon name, OR an inline source (emoji like "🌟",
+   * an image URL, or a data-URI). `undefined` = no icon (the node draws its circle).
+   */
+  icons?: ReadonlyArray<string | undefined>;
 }
 
 export interface PrunedHierarchy {

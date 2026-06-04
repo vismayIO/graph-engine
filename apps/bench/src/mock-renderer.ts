@@ -11,11 +11,14 @@ export class MockRenderer implements Renderer {
   edgeInstances = 0;
   labelCount = 0;
   glyphCount = 0;
+  iconCount = 0;
 
   render(_layer: LayerId, dl: DrawList, _vp: Viewport): void {
     for (let i = 0; i < dl.shapes.length; i++) this.consume(dl.shapes[i]!);
     for (let i = 0; i < dl.edges.length; i++) this.consume(dl.edges[i]!);
     for (let i = 0; i < dl.labels.length; i++) this.consume(dl.labels[i]!);
+    const icons = dl.icons ?? [];
+    for (let i = 0; i < icons.length; i++) this.consume(icons[i]!);
   }
 
   private consume(b: Batch): void {
@@ -35,6 +38,10 @@ export class MockRenderer implements Renderer {
         }
         return;
       }
+      case 'icon': {
+        for (let i = 0; i < b.count; i++) if (b.iconId[i]! !== 0xffff) this.iconCount++;
+        return;
+      }
       default: {
         const _exhaustive: never = b;
         throw new Error(String(_exhaustive));
@@ -47,6 +54,7 @@ export class MockRenderer implements Renderer {
     this.edgeInstances = 0;
     this.labelCount = 0;
     this.glyphCount = 0;
+    this.iconCount = 0;
   }
 
   resize(_w: number, _h: number, _dpr: number): void {
